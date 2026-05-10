@@ -1,8 +1,11 @@
 import { useDispatch, useSelector } from "react-redux";
+import { useNavigate } from "react-router-dom";
 import { addToFavorites, removeFromFavorites } from "../favoriteSlice";
 
 function FavoriteButton({ movie }) {
   const dispatch = useDispatch();
+  const navigate = useNavigate();
+  const { user } = useSelector((state) => state.auth);
   const isFavorite = useSelector((state) =>
     state.favorites.movies.some((m) => m.id === movie.id)
   );
@@ -10,6 +13,11 @@ function FavoriteButton({ movie }) {
   const toggleFavorite = (e) => {
     e.preventDefault();
     e.stopPropagation();
+
+    if (!user) {
+      navigate("/login");
+      return;
+    }
     
     if (isFavorite) {
       dispatch(removeFromFavorites(movie.id));

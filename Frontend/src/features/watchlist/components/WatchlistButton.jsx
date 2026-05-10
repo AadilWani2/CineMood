@@ -1,4 +1,5 @@
 import { useDispatch, useSelector } from "react-redux";
+import { useNavigate } from "react-router-dom";
 import {
   addToWatchlist,
   removeFromWatchlist
@@ -6,6 +7,9 @@ import {
 
 function WatchlistButton({ movie }) {
   const dispatch = useDispatch();
+  const navigate = useNavigate();
+
+  const { user } = useSelector((state) => state.auth);
 
   const items = useSelector(
     (state) => state.watchlist.items
@@ -16,6 +20,11 @@ function WatchlistButton({ movie }) {
   );
 
   const handleClick = () => {
+    if (!user) {
+      navigate("/login");
+      return;
+    }
+
     if (isInWatchlist) {
       dispatch(removeFromWatchlist(movie.id));
     } else {

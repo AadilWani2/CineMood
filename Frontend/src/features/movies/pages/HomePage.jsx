@@ -1,16 +1,11 @@
 import { useEffect } from "react";
 import { useDispatch, useSelector } from "react-redux";
 
-import {
-  fetchTrendingMovies,
-  fetchUpcomingMovies,
-  fetchTopRatedMovies,
-  fetchBollywoodMovies,
-  fetchHollywoodMovies
-} from "../movieSlice";
+import { fetchHomeFeed } from "../movieSlice";
 
 import HeroBanner from "../components/HeroBanner";
 import MovieGrid from "../components/MovieGrid";
+import MovieGridSkeleton from "../components/MovieGridSkeleton";
 import MoodSelector from "../../mood/components/MoodSelector";
 
 function HomePage() {
@@ -23,16 +18,15 @@ function HomePage() {
     bollywood,
     hollywood,
     loading,
-    error
+    error,
+    isBackgroundSyncing
   } = useSelector((state) => state.movies);
 
   useEffect(() => {
-    dispatch(fetchTrendingMovies());
-    dispatch(fetchUpcomingMovies());
-    dispatch(fetchTopRatedMovies());
-    dispatch(fetchBollywoodMovies());
-    dispatch(fetchHollywoodMovies());
+    dispatch(fetchHomeFeed());
   }, [dispatch]);
+
+  const hasAnyMovies = trending.length > 0 || upcoming.length > 0;
 
   return (
     <div className="space-y-24 pb-20 relative overflow-hidden">
@@ -40,8 +34,10 @@ function HomePage() {
       <div className="absolute top-0 right-0 w-[500px] h-[500px] bg-pink-600/5 rounded-full blur-[120px] pointer-events-none" />
       <div className="absolute top-[1000px] left-0 w-[500px] h-[500px] bg-indigo-600/5 rounded-full blur-[120px] pointer-events-none" />
 
+      {/* Hero Banner (instantly shows cached movie or elegant skeleton) */}
       <HeroBanner movies={trending.slice(0, 8)} />
 
+      {/* Mood Selector Section */}
       <section className="space-y-10 relative z-10 px-4 sm:px-0">
         <div className="flex flex-col items-center text-center space-y-4">
           <h2 className="text-4xl md:text-7xl font-black tracking-tighter leading-none">
@@ -54,69 +50,105 @@ function HomePage() {
         <MoodSelector />
       </section>
 
-      {loading && (
-        <div className="flex flex-col items-center justify-center py-20 space-y-4">
-           <div className="w-12 h-12 border-4 border-pink-500 border-t-transparent rounded-full animate-spin" />
-           <p className="text-lg font-bold animate-pulse">Syncing with the cinematic universe...</p>
+      {/* Subtle Non-Intrusive Background Sync Indicator */}
+      {isBackgroundSyncing && (
+        <div className="flex items-center justify-center gap-2 py-1">
+          <span className="w-2 h-2 rounded-full bg-pink-500 animate-ping" />
+          <span className="text-xs font-semibold text-pink-500/80 uppercase tracking-widest">
+            Syncing universe...
+          </span>
         </div>
       )}
 
-      {error && (
-        <div className="p-8 bg-red-500/10 border border-red-500/20 rounded-[2rem] text-center">
-           <p className="text-red-500 font-bold">{error}</p>
+      {/* Critical Error (Only shown if zero cached movies exist) */}
+      {error && !hasAnyMovies && (
+        <div className="p-8 bg-red-500/10 border border-red-500/20 rounded-[2rem] text-center max-w-md mx-auto space-y-4">
+          <p className="text-red-500 font-bold">{error}</p>
+          <button
+            onClick={() => dispatch(fetchHomeFeed())}
+            className="px-6 py-2.5 bg-pink-500 hover:bg-pink-600 text-white font-bold rounded-xl transition duration-300 shadow-lg shadow-pink-500/20"
+          >
+            Retry
+          </button>
         </div>
       )}
 
-      {!loading && !error && (
-        <div className="space-y-32">
-          <section className="space-y-10">
+      {/* Movie Grids: Render immediately if cached, or show sleek shimmering skeletons */}
+      {(!error || hasAnyMovies) && (
+        <div className="space-y-24 md:space-y-32">
+          {/* Trending Now */}
+          <section className="space-y-8">
             <div className="flex items-center justify-between px-4 sm:px-0">
-               <h2 className="text-4xl font-black tracking-tight flex items-center gap-4">
-                 🔥 <span className="neon-text">Trending</span> Now
-               </h2>
-               <div className="h-px flex-1 mx-8 bg-gray-200 dark:bg-gray-800 hidden md:block" />
+              <h2 className="text-3xl md:text-4xl font-black tracking-tight flex items-center gap-3">
+                🔥 <span className="neon-text">Trending</span> Now
+              </h2>
+              <div className="h-px flex-1 mx-8 bg-gray-200 dark:bg-gray-800 hidden md:block" />
             </div>
-            <MovieGrid movies={trending} />
+            {trending.length > 0 ? (
+              <MovieGrid movies={trending} />
+            ) : (
+              <MovieGridSkeleton />
+            )}
           </section>
 
-          <section className="space-y-10">
+          {/* Upcoming Hits */}
+          <section className="space-y-8">
             <div className="flex items-center justify-between px-4 sm:px-0">
-               <h2 className="text-4xl font-black tracking-tight">
-                 🎬 <span className="text-indigo-500">Upcoming</span> Hits
-               </h2>
-               <div className="h-px flex-1 mx-8 bg-gray-200 dark:bg-gray-800 hidden md:block" />
+              <h2 className="text-3xl md:text-4xl font-black tracking-tight flex items-center gap-3">
+                🎬 <span className="text-indigo-500">Upcoming</span> Hits
+              </h2>
+              <div className="h-px flex-1 mx-8 bg-gray-200 dark:bg-gray-800 hidden md:block" />
             </div>
-            <MovieGrid movies={upcoming} />
+            {upcoming.length > 0 ? (
+              <MovieGrid movies={upcoming} />
+            ) : (
+              <MovieGridSkeleton />
+            )}
           </section>
 
-          <section className="space-y-10">
+          {/* Top Rated */}
+          <section className="space-y-8">
             <div className="flex items-center justify-between px-4 sm:px-0">
-               <h2 className="text-4xl font-black tracking-tight text-yellow-500">
-                 ⭐ Top Rated
-               </h2>
-               <div className="h-px flex-1 mx-8 bg-gray-200 dark:bg-gray-800 hidden md:block" />
+              <h2 className="text-3xl md:text-4xl font-black tracking-tight flex items-center gap-3 text-yellow-500">
+                ⭐ Top Rated
+              </h2>
+              <div className="h-px flex-1 mx-8 bg-gray-200 dark:bg-gray-800 hidden md:block" />
             </div>
-            <MovieGrid movies={topRated} />
+            {topRated.length > 0 ? (
+              <MovieGrid movies={topRated} />
+            ) : (
+              <MovieGridSkeleton />
+            )}
           </section>
 
-          <section className="space-y-10">
+          {/* Bollywood */}
+          <section className="space-y-8">
             <div className="flex items-center justify-between px-4 sm:px-0">
-               <h2 className="text-4xl font-black tracking-tight text-red-500">
-                 🌶️ Bollywood
-               </h2>
-               <div className="h-px flex-1 mx-8 bg-gray-200 dark:bg-gray-800 hidden md:block" />
+              <h2 className="text-3xl md:text-4xl font-black tracking-tight flex items-center gap-3 text-red-500">
+                🌶️ Bollywood
+              </h2>
+              <div className="h-px flex-1 mx-8 bg-gray-200 dark:bg-gray-800 hidden md:block" />
             </div>
-            <MovieGrid movies={bollywood} />
+            {bollywood.length > 0 ? (
+              <MovieGrid movies={bollywood} />
+            ) : (
+              <MovieGridSkeleton />
+            )}
           </section>
 
-          <section className="space-y-10">
+          {/* Hollywood */}
+          <section className="space-y-8">
             <div className="flex items-center justify-between px-4 sm:px-0">
-               <h2 className="text-4xl font-black tracking-tight text-blue-500">
-                 🌎 Hollywood
-               </h2>
-               <div className="h-px flex-1 mx-8 bg-gray-200 dark:bg-gray-800 hidden md:block" />
+              <h2 className="text-3xl md:text-4xl font-black tracking-tight flex items-center gap-3 text-blue-500">
+                🌎 Hollywood
+              </h2>
+              <div className="h-px flex-1 mx-8 bg-gray-200 dark:bg-gray-800 hidden md:block" />
             </div>
-            <MovieGrid movies={hollywood} />
+            {hollywood.length > 0 ? (
+              <MovieGrid movies={hollywood} />
+            ) : (
+              <MovieGridSkeleton />
+            )}
           </section>
         </div>
       )}

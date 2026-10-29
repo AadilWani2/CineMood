@@ -1,5 +1,6 @@
 import express from "express";
 import {
+  getHomeFeedHandler,
   getTrendingMoviesHandler,
   getUpcomingMoviesHandler,
   getTopRatedMoviesHandler,
@@ -14,6 +15,7 @@ import {
 
 const router = express.Router();
 
+router.get("/home-feed", getHomeFeedHandler);
 router.get("/trending", getTrendingMoviesHandler);
 router.get("/upcoming", getUpcomingMoviesHandler);
 router.get("/top-rated", getTopRatedMoviesHandler);

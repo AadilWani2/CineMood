@@ -136,12 +136,82 @@ export const fetchMovieDetails = createAsyncThunk(
   }
 );
 
+export const fetchHomeFeed = createAsyncThunk(
+  "movies/fetchHomeFeed",
+  async (_, thunkAPI) => {
+    try {
+      const data = await movieApi.getHomeFeed();
+      return data;
+    } catch (feedError) {
+      // Fallback: fetch individual endpoints in parallel if unified fails
+      try {
+        const [trending, upcoming, topRated, bollywood, hollywood] = await Promise.all([
+          movieApi.getTrendingMovies(),
+          movieApi.getUpcomingMovies(),
+          movieApi.getTopRatedMovies(),
+          movieApi.getBollywoodMovies(),
+          movieApi.getHollywoodMovies()
+        ]);
+        return {
+          trending: trending.results || [],
+          upcoming: upcoming.results || [],
+          topRated: topRated.results || [],
+          bollywood: bollywood.results || [],
+          hollywood: hollywood.results || []
+        };
+      } catch (fallbackError) {
+        return thunkAPI.rejectWithValue(
+          feedError.response?.data?.message || fallbackError.response?.data?.message || "Failed to fetch home feed"
+        );
+      }
+    }
+  }
+);
+
+const CACHE_KEY = "cinemood_home_cache_v1";
+
+const getCachedHomeMovies = () => {
+  try {
+    const raw = typeof window !== "undefined" ? localStorage.getItem(CACHE_KEY) : null;
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (Array.isArray(parsed?.trending) && parsed.trending.length > 0) {
+      return parsed;
+    }
+  } catch (e) {
+    console.warn("Failed to load cached home movies:", e);
+  }
+  return null;
+};
+
+const saveCachedHomeMovies = (data) => {
+  try {
+    if (typeof window !== "undefined") {
+      localStorage.setItem(
+        CACHE_KEY,
+        JSON.stringify({
+          trending: data.trending || [],
+          upcoming: data.upcoming || [],
+          topRated: data.topRated || [],
+          bollywood: data.bollywood || [],
+          hollywood: data.hollywood || [],
+          timestamp: Date.now()
+        })
+      );
+    }
+  } catch (e) {
+    console.warn("Failed to save home movies to localStorage:", e);
+  }
+};
+
+const initialCached = getCachedHomeMovies();
+
 const initialState = {
-  trending: [],
-  upcoming: [],
-  topRated: [],
-  bollywood: [],
-  hollywood: [],
+  trending: initialCached?.trending || [],
+  upcoming: initialCached?.upcoming || [],
+  topRated: initialCached?.topRated || [],
+  bollywood: initialCached?.bollywood || [],
+  hollywood: initialCached?.hollywood || [],
   searchResults: [],
   searchPeople: [],
   actorMovies: [],
@@ -149,7 +219,8 @@ const initialState = {
   selectedMovie: null,
   trailer: null,
   similarMovies: [],
-  loading: false,
+  loading: !initialCached,
+  isBackgroundSyncing: false,
   error: null
 };
 
@@ -159,74 +230,153 @@ const movieSlice = createSlice({
   reducers: {},
   extraReducers: (builder) => {
     builder
+      // Unified Home Feed
+      .addCase(fetchHomeFeed.pending, (state) => {
+        if (state.trending.length === 0) {
+          state.loading = true;
+        } else {
+          state.isBackgroundSyncing = true;
+        }
+        state.error = null;
+      })
+      .addCase(fetchHomeFeed.fulfilled, (state, action) => {
+        state.loading = false;
+        state.isBackgroundSyncing = false;
+        if (action.payload?.trending?.length) state.trending = action.payload.trending;
+        if (action.payload?.upcoming?.length) state.upcoming = action.payload.upcoming;
+        if (action.payload?.topRated?.length) state.topRated = action.payload.topRated;
+        if (action.payload?.bollywood?.length) state.bollywood = action.payload.bollywood;
+        if (action.payload?.hollywood?.length) state.hollywood = action.payload.hollywood;
+
+        saveCachedHomeMovies({
+          trending: state.trending,
+          upcoming: state.upcoming,
+          topRated: state.topRated,
+          bollywood: state.bollywood,
+          hollywood: state.hollywood
+        });
+      })
+      .addCase(fetchHomeFeed.rejected, (state, action) => {
+        state.loading = false;
+        state.isBackgroundSyncing = false;
+        if (state.trending.length === 0) {
+          state.error = action.payload;
+        }
+      })
+
       // Trending
       .addCase(fetchTrendingMovies.pending, (state) => {
-        state.loading = true;
+        if (state.trending.length === 0) {
+          state.loading = true;
+        } else {
+          state.isBackgroundSyncing = true;
+        }
         state.error = null;
       })
       .addCase(fetchTrendingMovies.fulfilled, (state, action) => {
         state.loading = false;
+        state.isBackgroundSyncing = false;
         state.trending = action.payload;
+        saveCachedHomeMovies({ ...state, trending: action.payload });
       })
       .addCase(fetchTrendingMovies.rejected, (state, action) => {
         state.loading = false;
-        state.error = action.payload;
+        state.isBackgroundSyncing = false;
+        if (state.trending.length === 0) {
+          state.error = action.payload;
+        }
       })
 
       // Upcoming
       .addCase(fetchUpcomingMovies.pending, (state) => {
-        state.loading = true;
+        if (state.upcoming.length === 0) {
+          state.loading = true;
+        } else {
+          state.isBackgroundSyncing = true;
+        }
         state.error = null;
       })
       .addCase(fetchUpcomingMovies.fulfilled, (state, action) => {
         state.loading = false;
+        state.isBackgroundSyncing = false;
         state.upcoming = action.payload;
+        saveCachedHomeMovies({ ...state, upcoming: action.payload });
       })
       .addCase(fetchUpcomingMovies.rejected, (state, action) => {
         state.loading = false;
-        state.error = action.payload;
+        state.isBackgroundSyncing = false;
+        if (state.upcoming.length === 0) {
+          state.error = action.payload;
+        }
       })
 
       // Top Rated
       .addCase(fetchTopRatedMovies.pending, (state) => {
-        state.loading = true;
+        if (state.topRated.length === 0) {
+          state.loading = true;
+        } else {
+          state.isBackgroundSyncing = true;
+        }
         state.error = null;
       })
       .addCase(fetchTopRatedMovies.fulfilled, (state, action) => {
         state.loading = false;
+        state.isBackgroundSyncing = false;
         state.topRated = action.payload;
+        saveCachedHomeMovies({ ...state, topRated: action.payload });
       })
       .addCase(fetchTopRatedMovies.rejected, (state, action) => {
         state.loading = false;
-        state.error = action.payload;
+        state.isBackgroundSyncing = false;
+        if (state.topRated.length === 0) {
+          state.error = action.payload;
+        }
       })
 
       // Bollywood
       .addCase(fetchBollywoodMovies.pending, (state) => {
-        state.loading = true;
+        if (state.bollywood.length === 0) {
+          state.loading = true;
+        } else {
+          state.isBackgroundSyncing = true;
+        }
         state.error = null;
       })
       .addCase(fetchBollywoodMovies.fulfilled, (state, action) => {
         state.loading = false;
+        state.isBackgroundSyncing = false;
         state.bollywood = action.payload;
+        saveCachedHomeMovies({ ...state, bollywood: action.payload });
       })
       .addCase(fetchBollywoodMovies.rejected, (state, action) => {
         state.loading = false;
-        state.error = action.payload;
+        state.isBackgroundSyncing = false;
+        if (state.bollywood.length === 0) {
+          state.error = action.payload;
+        }
       })
 
       // Hollywood
       .addCase(fetchHollywoodMovies.pending, (state) => {
-        state.loading = true;
+        if (state.hollywood.length === 0) {
+          state.loading = true;
+        } else {
+          state.isBackgroundSyncing = true;
+        }
         state.error = null;
       })
       .addCase(fetchHollywoodMovies.fulfilled, (state, action) => {
         state.loading = false;
+        state.isBackgroundSyncing = false;
         state.hollywood = action.payload;
+        saveCachedHomeMovies({ ...state, hollywood: action.payload });
       })
       .addCase(fetchHollywoodMovies.rejected, (state, action) => {
         state.loading = false;
-        state.error = action.payload;
+        state.isBackgroundSyncing = false;
+        if (state.hollywood.length === 0) {
+          state.error = action.payload;
+        }
       })
 
       // Search

@@ -161,6 +161,28 @@ export const getHollywoodMoviesHandler = async (
   }
 };
 
+export const getHomeFeedHandler = async (req, res, next) => {
+  try {
+    const [trending, upcoming, topRated, bollywood, hollywood] = await Promise.all([
+      callFirstExisting(["getTrendingMovies", "getTrendingMoviesData", "fetchTrendingMovies"]),
+      callFirstExisting(["getUpcomingMovies", "getUpcomingMoviesData", "fetchUpcomingMovies"], ["getTrendingMovies", "getTrendingMoviesData"]),
+      callFirstExisting(["getTopRatedMovies", "getTopRatedMoviesData", "fetchTopRatedMovies", "getTopMovies"], ["getTrendingMovies", "getTrendingMoviesData"]),
+      callFirstExisting(["getBollywoodMovies", "getBollywoodMoviesData", "fetchBollywoodMovies"], ["getTrendingMovies", "getTrendingMoviesData"]),
+      callFirstExisting(["getHollywoodMovies", "getHollywoodMoviesData", "fetchHollywoodMovies"], ["getTrendingMovies", "getTrendingMoviesData"])
+    ]);
+
+    res.status(200).json({
+      trending: getResults(trending),
+      upcoming: getResults(upcoming),
+      topRated: getResults(topRated),
+      bollywood: getResults(bollywood),
+      hollywood: getResults(hollywood)
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
 export const searchMoviesHandler = async (req, res, next) => {
   try {
     const query = req.query.query || req.query.q || "";

@@ -1,6 +1,11 @@
 import apiClient from "../../shared/services/apiClient";
 
 export const movieApi = {
+  getHomeFeed: async () => {
+    const { data } = await apiClient.get("/movies/home-feed");
+    return data;
+  },
+
   getTrendingMovies: async () => {
     const { data } = await apiClient.get("/movies/trending");
     return data;

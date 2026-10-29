@@ -35,6 +35,8 @@ const CATEGORY_GENRES = {
   relaxing: "16,10751,14"
 };
 
+import { cachedFetch } from "./tmdb.service.js";
+
 export const getMoodMovies = async (category) => {
   const normalizedCategory = String(category || "")
     .trim()
@@ -46,19 +48,20 @@ export const getMoodMovies = async (category) => {
     throw new Error("Invalid category");
   }
 
-  const { data } = await axios.get(
-    `${TMDB_BASE_URL}/discover/movie`,
-    {
-      params: {
-        api_key: env.TMDB_API_KEY,
-        with_genres: genres,
-        sort_by: "popularity.desc",
-        include_adult: false,
-        vote_count_gte: 100,
-        page: 1
+  return cachedFetch(`mood_${normalizedCategory}`, async () => {
+    const { data } = await axios.get(
+      `${TMDB_BASE_URL}/discover/movie`,
+      {
+        params: {
+          api_key: env.TMDB_API_KEY,
+          with_genres: genres,
+          sort_by: "popularity.desc",
+          include_adult: false,
+          vote_count_gte: 100,
+          page: 1
+        }
       }
-    }
-  );
-
-  return data;
+    );
+    return data;
+  }, 30 * 60 * 1000);
 };
